@@ -1,0 +1,510 @@
+service: hive-lord-api
+
+frameworkVersion: '3'
+useDotenv: true
+
+provider:
+  name: aws
+  runtime: nodejs18.x
+  region: us-east-2
+  environment:
+    DB_HOST: ${self:custom.config.DB_HOST}
+    DB_PORT: ${self:custom.config.DB_PORT}
+    DB_USER: ${self:custom.config.DB_USER}
+    DB_PASSWORD: ${self:custom.config.DB_PASSWORD}
+    DB_NAME: ${self:custom.config.DB_NAME}
+    REDIS_URL: ${self:custom.config.REDIS_URL}
+    SMTP_HOST: ${self:custom.config.SMTP_HOST}
+    SMTP_PORT: ${self:custom.config.SMTP_PORT}
+    SMTP_USER: ${self:custom.config.SMTP_USER}
+    SMTP_PASS: ${self:custom.config.SMTP_PASS}
+    SMTP_FROM: ${self:custom.config.SMTP_FROM}
+    EMAIL_QUEUE_URL: !Ref EmailQueue
+    S3_BUCKET_NAME: ${self:custom.config.S3_BUCKET_NAME}
+  iamRoleStatements:
+    - Effect: Allow
+      Action:
+        - sqs:SendMessage
+      Resource: !GetAtt EmailQueue.Arn
+    - Effect: Allow
+      Action:
+        - s3:PutObject
+        - s3:GetObject
+      Resource: "arn:aws:s3:::${self:custom.config.S3_BUCKET_NAME}/*"
+  apiGateway:
+    apiKeys:
+      - name: hive-lord-api-key-${sls:stage}
+        value: ${self:custom.config.API_KEY}
+plugins:
+  - serverless-plugin-typescript
+  - serverless-offline
+  - serverless-api-gateway-throttling
+
+package:
+  individually: false
+  patterns:
+    - "!node_modules/**/@aws-sdk/**"
+    - "!node_modules/**/@aws-crypto/**"
+
+custom:
+  serverless-offline:
+    noPrependStageInUrl: true
+    prefix: dev
+
+  apiGatewayThrottling:
+    maxRequestsPerSecond: 100
+    maxConcurrentRequests: 50
+  
+  config: ${file(./env.config.js)}
+
+functions:
+  domainAuthorizer:
+    handler: src/lambdas/auth/domainAuthorizer.handler
+
+  # Admin Functions
+  createAdmin:
+    handler: src/lambdas/admin/create.handler
+    events:
+      - http: 
+          path: /admins
+          method: post
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  getAdmin:
+    handler: src/lambdas/admin/get.handler
+    events:
+      - http:
+          path: /admins/{id}
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  listAdmins:
+    handler: src/lambdas/admin/list.handler
+    events:
+      - http:
+          path: /admins
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  updateAdmin:
+    handler: src/lambdas/admin/update.handler
+    events:
+      - http:
+          path: /admins/{id}
+          method: put
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  deleteAdmin:
+    handler: src/lambdas/admin/delete.handler
+    events:
+      - http:
+          path: /admins/{id}
+          method: delete
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+  # Company Functions
+  createCompany:
+    handler: src/lambdas/company/create.handler
+    events:
+      - http:
+          path: /company
+          method: post
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  getCompany:
+    handler: src/lambdas/company/get.handler
+    events:
+      - http:
+          path: /company/{id}
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  listCompanies:
+    handler: src/lambdas/company/list.handler
+    events:
+      - http:
+          path: /company
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  updateCompany:
+    handler: src/lambdas/company/update.handler
+    events:
+      - http:
+          path: /company/{id}
+          method: put
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  deleteCompany:
+    handler: src/lambdas/company/delete.handler
+    events:
+      - http:
+          path: /company/{id}
+          method: delete
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+  # Category Functions
+  createCategory:
+    handler: src/lambdas/category/create.handler
+    events:
+      - http:
+          path: /categories
+          method: post
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  getCategory:
+    handler: src/lambdas/category/get.handler
+    events:
+      - http:
+          path: /categories/{id}
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  listCategories:
+    handler: src/lambdas/category/list.handler
+    events:
+      - http:
+          path: /categories
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  updateCategory:
+    handler: src/lambdas/category/update.handler
+    events:
+      - http:
+          path: /categories/{id}
+          method: put
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  deleteCategory:
+    handler: src/lambdas/category/delete.handler
+    events:
+      - http:
+          path: /categories/{id}
+          method: delete
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  filterCategories:
+    handler: src/lambdas/category/filter.handler
+    events:
+      - http:
+          path: /categories/filter
+          method: post
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+  # Catalog Functions
+  getStorefront:
+    handler: src/lambdas/catalog/getStorefront.handler
+    events:
+      - http:
+          path: /storefront
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+  updateStorefrontConfig:
+    handler: src/lambdas/catalog/updateStorefrontConfig.handler
+    events:
+      - http:
+          path: /storefront
+          method: put
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+  createProduct:
+    handler: src/lambdas/catalog/create.handler
+    events:
+      - http:
+          path: /products
+          method: post
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  getProduct:
+    handler: src/lambdas/catalog/get.handler
+    events:
+      - http:
+          path: /products/{id}
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  listProducts:
+    handler: src/lambdas/catalog/list.handler
+    events:
+      - http:
+          path: /products
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  updateProduct:
+    handler: src/lambdas/catalog/update.handler
+    events:
+      - http:
+          path: /products/{id}
+          method: put
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  deleteProduct:
+    handler: src/lambdas/catalog/delete.handler
+    events:
+      - http:
+          path: /products/{id}
+          method: delete
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  filterProducts:
+    handler: src/lambdas/catalog/filter.handler
+    events:
+      - http:
+          path: /products/filter
+          method: post
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+  # Order Functions
+  createOrder:
+    handler: src/lambdas/order/create.handler
+    events:
+      - http:
+          path: /orders
+          method: post
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  getOrder:
+    handler: src/lambdas/order/get.handler
+    events:
+      - http:
+          path: /orders/{id}
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  listOrders:
+    handler: src/lambdas/order/list.handler
+    events:
+      - http:
+          path: /orders
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  updateOrder:
+    handler: src/lambdas/order/update.handler
+    events:
+      - http:
+          path: /orders/{id}
+          method: put
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  deleteOrder:
+    handler: src/lambdas/order/delete.handler
+    events:
+      - http:
+          path: /orders/{id}
+          method: delete
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  filterOrders:
+    handler: src/lambdas/order/filter.handler
+    events:
+      - http:
+          path: /orders/filter
+          method: post
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+
+  # Worker Functions
+  emailWorker:
+    handler: src/lambdas/worker/email.handler
+    events:
+      - sqs:
+          arn: !GetAtt EmailQueue.Arn
+          batchSize: 10
+
+  # Report / BI Functions
+  generateBI:
+    handler: src/lambdas/reports/generateBI.handler
+    events:
+      - http:
+          path: /reports/csv
+          method: post
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+  # User Functions
+  createUser:
+    handler: src/lambdas/user/create.handler
+    events:
+      - http:
+          path: /users
+          method: post
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  getUser:
+    handler: src/lambdas/user/get.handler
+    events:
+      - http:
+          path: /users/{id}
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  listUsers:
+    handler: src/lambdas/user/list.handler
+    events:
+      - http:
+          path: /users
+          method: get
+          cors: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  updateUser:
+    handler: src/lambdas/user/update.handler
+    events:
+      - http:
+          path: /users/{id}
+          method: put
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+  deleteUser:
+    handler: src/lambdas/user/delete.handler
+    events:
+      - http:
+          path: /users/{id}
+          method: delete
+          cors: true
+          private: true
+          authorizer:
+            name: domainAuthorizer
+            type: request
+            identitySource: method.request.header.Origin
+
+resources:
+  Resources:
+    EmailQueue:
+      Type: "AWS::SQS::Queue"
+      Properties:
+        QueueName: "${self:service}-dev-email-queue"

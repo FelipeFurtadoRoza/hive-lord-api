@@ -1,0 +1,14 @@
+#Pipeline for Continuous Integration 
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+
+jobs:
+  ci:
+    permissions:
+        contents: read
+    uses: CodeNeedOficial/ci-pipelines/.github/workflows/node-ci.yml@stable
+    with:
+      node_version: '24'

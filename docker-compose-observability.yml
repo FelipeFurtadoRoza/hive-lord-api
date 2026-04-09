@@ -1,0 +1,112 @@
+name: hive-lord
+version: "3.9"
+
+networks:
+  observability:
+    driver: bridge
+
+services:
+  lambda:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ./src:/app/src
+      - ./serverless.yml:/app/serverless.yml:ro
+      - ./env.config.js:/app/env.config.js:ro
+      - ./package.json:/app/package.json:ro
+      - ./scripts:/app/scripts:ro
+    command: npm run docker:offline
+    container_name: lambda
+    ports:
+      - "3000:3000"
+      - "3002:3002"
+    networks:
+      - observability
+    environment:
+      NODE_ENV: development
+      DOCKER_DB_HOST: host.docker.internal
+      DOCKER_REDIS_URL: redis://:local_redis_pass@redis:6379
+    env_file:
+      - .env
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    command: redis-server --requirepass local_redis_pass
+    networks:
+      - observability
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    container_name: prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    ports:
+      - "9090:9090"
+    networks:
+      - observability
+    depends_on:
+      - lambda
+      - node-exporter
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.1
+    container_name: node-exporter
+    ports:
+      - "9100:9100"
+    networks:
+      - observability
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    networks:
+      - observability
+    depends_on:
+      - prometheus
+      - loki
+    volumes:
+      - grafana-data:/var/lib/grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      AWS_ACCESS_KEY_ID: ${GRAFANA_AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${GRAFANA_AWS_SECRET_ACCESS_KEY}
+      AWS_DEFAULT_REGION: ${GRAFANA_AWS_REGION}
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:2.9.4
+    container_name: loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - observability
+
+  promtail:
+    image: grafana/promtail:2.9.4
+    container_name: promtail
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./promtail-config.yml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - observability
+    depends_on:
+      - loki
+
+volumes:
+  grafana-data:
